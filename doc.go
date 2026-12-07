@@ -40,6 +40,18 @@
 //     never saw, or end the tag. With this rule, the name the policy
 //     reads is the name the browser reads.
 //
+//   - A rendered opening tag holds at most one attribute per ASCII
+//     case-folded name. HTML parsers fold attribute names to lower
+//     case and keep only the first occurrence, so duplicate names
+//     would let an upper-case splat key sort ahead of an authored
+//     attribute and replace it. Precedence is fixed regardless of hash
+//     order or letter case: #id overrides explicit attributes, and
+//     explicit attributes override ** splat entries. Duplicate
+//     explicit attributes keep the first. Any class key in any letter
+//     case merges with .class into one class attribute. Two keys in
+//     one splat map that match under ASCII case folding return a
+//     render error because Go map iteration order is not fixed.
+//
 //   - Attribute values are constrained by the context the attribute
 //     puts them in. A URL attribute (href, src, action, formaction,
 //     poster, cite, background, ping, xlink:href, data, codebase,

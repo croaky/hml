@@ -831,6 +831,7 @@ type attrVal struct {
 	val      string
 	authored bool
 	trust    trust
+	splat    bool
 }
 
 // trust records a SafeJS/SafeCSS assertion made by the handler.
@@ -856,16 +857,35 @@ func evalAttrs(result []attrVal, attrs []attr, ctx context) ([]attrVal, error) {
 			if !ok {
 				return nil, fmt.Errorf("splat requires a map, got %s", typeName(val))
 			}
+			start := len(result)
 			result = slices.Grow(result, len(m))
+			var seen map[string]struct{}
+			if len(m) > 16 {
+				seen = make(map[string]struct{}, len(m))
+			}
 			for k, v := range m {
 				if !validAttrName(k) {
 					return nil, fmt.Errorf("splat key %q is not an attribute name: use ASCII letters, digits, -, _, :, or .", k)
+				}
+				if seen != nil {
+					lower := strings.ToLower(k)
+					if _, dup := seen[lower]; dup {
+						return nil, fmt.Errorf("duplicate attribute %q in splat", k)
+					}
+					seen[lower] = struct{}{}
+				} else {
+					for _, prev := range result[start:] {
+						if strings.EqualFold(prev.key, k) {
+							return nil, fmt.Errorf("duplicate attribute %q in splat", k)
+						}
+					}
 				}
 				result = append(result, attrVal{
 					key:      k,
 					val:      toAttrVal(v),
 					authored: isAuthored(v),
 					trust:    valTrust(v),
+					splat:    true,
 				})
 			}
 			continue

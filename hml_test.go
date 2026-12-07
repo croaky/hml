@@ -770,6 +770,116 @@ func TestQuotedAttributeKeyMustBeAnAttributeName(t *testing.T) {
 	is.Eq(got, `<a ajax-post="/p" aria-label="Go">x</a>`+"\n")
 }
 
+// Explicit attributes beat splat entries regardless of hash order or
+// letter case, so untrusted splat keys cannot override authored
+// attributes.
+func TestExplicitAttributeBeatsSplat(t *testing.T) {
+	is := is.New(t)
+	for _, src := range []string{
+		`%form{ action: "/safe", **attrs }` + "\n",
+		`%form{ **attrs, action: "/safe" }` + "\n",
+	} {
+		tmpl := mustParse(t, src)
+		for _, key := range []string{"action", "ACTION", "Action"} {
+			got, err := tmpl.Render(map[string]any{
+				"attrs": map[string]any{key: "https://evil.example", "data-ok": "1"},
+			}, nil)
+			is.NoErr(err)
+			is.Eq(got, `<form action="/safe" data-ok="1"></form>`+"\n")
+		}
+	}
+
+	// An explicit attribute that evaluates to nil or false still blocks
+	// a splat key of the same name.
+	tmpl := mustParse(t, `%form{ **attrs, action: a }`+"\n")
+	got, err := tmpl.Render(map[string]any{
+		"a":     nil,
+		"attrs": map[string]any{"ACTION": "https://evil.example", "data-ok": "1"},
+	}, nil)
+	is.NoErr(err)
+	is.Eq(got, `<form data-ok="1"></form>`+"\n")
+}
+
+// The #id shorthand takes precedence over explicit id attributes and
+// splat entries in any letter case, so a tag emits at most one id.
+func TestIDShortcutBeatsOtherIDAttrs(t *testing.T) {
+	is := is.New(t)
+	is.Eq(mustRender(t, `%div#x{ id: v }`+"\n", map[string]any{"v": "other"}), `<div id="x"></div>`+"\n")
+	is.Eq(mustRender(t, `%div#x{ ID: v }`+"\n", map[string]any{"v": "other"}), `<div id="x"></div>`+"\n")
+	is.Eq(mustRender(t, `%div#x{ id: "other" }`+"\n", nil), `<div id="x"></div>`+"\n")
+	is.Eq(mustRender(t, `%div#x{ **attrs }`+"\n", map[string]any{
+		"attrs": map[string]any{"ID": "evil", "title": "ok"},
+	}), `<div id="x" title="ok"></div>`+"\n")
+	is.Eq(mustRender(t, `%div#x{ **attrs }`+"\n", map[string]any{
+		"attrs": map[string]any{"id": "evil", "title": "ok"},
+	}), `<div id="x" title="ok"></div>`+"\n")
+}
+
+// Duplicate explicit attributes keep the first value under ASCII case
+// folding, both for static tags and for dynamic tags.
+func TestDuplicateExplicitAttributesKeepFirst(t *testing.T) {
+	is := is.New(t)
+	is.Eq(mustRender(t, `%a{ href: "/a", HREF: "/b" }`+"\n  x\n", nil), `<a href="/a">x</a>`+"\n")
+	is.Eq(mustRender(t, `%a{ href: u, HREF: "/b" }`+"\n  x\n", map[string]any{"u": "/a"}), `<a href="/a">x</a>`+"\n")
+	// The surviving value still passes policyAttr.
+	is.Eq(mustRender(t, `%a{ href: u, HREF: "/b" }`+"\n  x\n", map[string]any{"u": "javascript:alert(1)"}),
+		`<a href="about:invalid#ZgotmplZ">x</a>`+"\n")
+}
+
+// Class merging compares attribute names case-insensitively, so a
+// splat key such as CLASS merges with .class and explicit class.
+func TestClassMergeIsCaseInsensitive(t *testing.T) {
+	is := is.New(t)
+	got := mustRender(t, `%div.a{ class: "b", **attrs }`+"\n", map[string]any{
+		"attrs": map[string]any{"CLASS": "c"},
+	})
+	is.Eq(got, `<div class="a b c"></div>`+"\n")
+}
+
+// Two keys in one splat map that match under ASCII case folding have
+// no deterministic order in Go, so Render returns an error.
+func TestSplatCaseCollisionReturnsError(t *testing.T) {
+	is := is.New(t)
+	tmpl := mustParse(t, `%form{ **attrs }`+"\n")
+	_, err := tmpl.Render(map[string]any{
+		"attrs": map[string]any{"action": "/a", "ACTION": "/b"},
+	}, nil)
+	is.HasErr(err)
+	is.True(strings.Contains(err.Error(), "duplicate attribute"))
+
+	// Colliding class keys in one splat map also return an error.
+	_, err = tmpl.Render(map[string]any{
+		"attrs": map[string]any{"class": "a", "CLASS": "b"},
+	}, nil)
+	is.HasErr(err)
+	is.True(strings.Contains(err.Error(), "duplicate attribute"))
+
+	// Distinct keys in one splat map still render.
+	got, err := tmpl.Render(map[string]any{
+		"attrs": map[string]any{"action": "/a", "method": "post"},
+	}, nil)
+	is.NoErr(err)
+	is.Eq(got, `<form action="/a" method="post"></form>`+"\n")
+
+	// Large splat maps (>16 entries) use the map-backed path and still
+	// detect case collisions and respect explicit precedence.
+	large := make(map[string]any, 20)
+	for i := range 18 {
+		large[fmt.Sprintf("data-k%02d", i)] = fmt.Sprintf("%d", i)
+	}
+	large["ACTION"] = "https://evil.example"
+	tmplExplicit := mustParse(t, `%form{ **attrs, action: "/safe" }`+"\n")
+	got, err = tmplExplicit.Render(map[string]any{"attrs": large}, nil)
+	is.NoErr(err)
+	is.True(strings.Contains(got, `action="/safe"`))
+	is.True(!strings.Contains(got, "evil.example"))
+
+	large["action"] = "/dup"
+	_, err = tmpl.Render(map[string]any{"attrs": large}, nil)
+	is.HasErr(err)
+	is.True(strings.Contains(err.Error(), "duplicate attribute"))
+}
+
 // object data loads a document or plugin content, so it takes the URL
 // rule that href takes.
 func TestObjectDataIsAURLAttribute(t *testing.T) {

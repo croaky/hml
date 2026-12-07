@@ -300,8 +300,12 @@ func buildAttrs(n node, ctx context, path string) ([]attrVal, error) {
 			return nil, fmt.Errorf("%s: attribute eval: %w", path, err)
 		}
 		result = pairs[:0]
+		var seen map[string]int
+		if len(pairs) > 16 {
+			seen = make(map[string]int, len(pairs))
+		}
 		for _, p := range pairs {
-			if p.key == "class" {
+			if len(p.key) == 5 && strings.EqualFold(p.key, "class") {
 				// Omit nil/false/empty class values so conditional
 				// classes don't leave sentinels or stray spaces.
 				if p.val == "\x00true" || p.val == "\x00false" || p.val == "\x00nil" || p.val == "" {
@@ -312,8 +316,33 @@ func buildAttrs(n node, ctx context, path string) ([]attrVal, error) {
 				} else {
 					class += " " + p.val
 				}
+				continue
+			}
+			if n.id != "" && len(p.key) == 2 && strings.EqualFold(p.key, "id") {
+				continue
+			}
+			idx := -1
+			var lower string
+			if seen != nil {
+				lower = strings.ToLower(p.key)
+				if i, ok := seen[lower]; ok {
+					idx = i
+				}
 			} else {
+				for i, existing := range result {
+					if strings.EqualFold(existing.key, p.key) {
+						idx = i
+						break
+					}
+				}
+			}
+			if idx < 0 {
+				if seen != nil {
+					seen[lower] = len(result)
+				}
 				result = append(result, p)
+			} else if result[idx].splat && !p.splat {
+				result[idx] = p
 			}
 		}
 	} else {
