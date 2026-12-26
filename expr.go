@@ -986,7 +986,7 @@ func evalCmp(node *astNode, ctx context) (any, error) {
 	case ">", "<", ">=", "<=":
 		cmp, ordered, ok := cmpNum(left, right)
 		if !ok {
-			return nil, fmt.Errorf("cannot compare %v %s %v", left, node.op, right)
+			return nil, fmt.Errorf("cannot compare %s %s %s", typeName(left), node.op, typeName(right))
 		}
 		if !ordered {
 			return false, nil

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"errors"
 	"fmt"
 	"html"
 	"math"
@@ -708,7 +709,7 @@ func writeJSValue(buf *strings.Builder, place filterPlace, val any) error {
 		buf.WriteString(stringify(v))
 	case float64:
 		if math.IsNaN(v) || math.IsInf(v, 0) {
-			return fmt.Errorf("a :javascript value: non-finite float64 %v", v)
+			return errors.New("a :javascript value: non-finite float64")
 		}
 		buf.WriteString(stringify(v))
 	case string, authored, SafeString, SafeCSS:
@@ -718,7 +719,8 @@ func writeJSValue(buf *strings.Builder, place filterPlace, val any) error {
 	default:
 		b, err := json.Marshal(v, jsValueOptions)
 		if err != nil {
-			return fmt.Errorf("a :javascript value: %w", err)
+			// The encoder error can quote a map key or a value.
+			return fmt.Errorf("a :javascript value: cannot encode %s as JSON", typeName(val))
 		}
 		buf.Write(b)
 	}
@@ -820,7 +822,12 @@ func renderPartialCall(n node, buf *strings.Builder, ctx context, partialFn Part
 		name = stringify(val)
 	}
 	if ctx.depth >= maxPartialDepth {
-		return fmt.Errorf("%s: partial %q: partials nest deeper than %d", path, name, maxPartialDepth)
+		// A name from a local stays out of the error.
+		call := n.text
+		if segs := n.renderNameSegs; segs != nil && !slices.ContainsFunc(segs, func(s interpSeg) bool { return s.expr != nil }) {
+			call = fmt.Sprintf("partial %q", name)
+		}
+		return fmt.Errorf("%s: %s: partials nest deeper than %d", path, call, maxPartialDepth)
 	}
 
 	var overlay map[string]any

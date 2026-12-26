@@ -96,7 +96,8 @@
 //     side effects. They only read pre-computed data from the handler.
 //
 //   - Partials nest at most 64 deep in one render. Past that, the
-//     render call is an error that names the view and the partial. A
+//     render call is an error that names the view and the partial, or
+//     the call when the name comes from data. A
 //     partial that renders itself, by a literal name or by a name from
 //     data, would otherwise recurse until the Go runtime stops the
 //     process, past any recover. The depth rides on the Context that
@@ -271,6 +272,10 @@
 //
 // Ordering (<, >, <=, >=): defined only for the numeric types above.
 // Comparing a non-number is an error, not a coercion.
+//
+// A render error that hml writes holds no value of a local, because an
+// app can send the error to a client. It names template text, fields,
+// attributes, and types. An error from an app func passes through as is.
 //
 // && and || return an operand, not a bool: a && b yields a when a is
 // falsy, else b; a || b yields a when a is truthy, else b. This is the

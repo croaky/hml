@@ -1,6 +1,7 @@
 package hml
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -865,7 +866,7 @@ func evalAttrs(result []attrVal, attrs []attr, ctx context) ([]attrVal, error) {
 			}
 			for k, v := range m {
 				if !validAttrName(k) {
-					return nil, fmt.Errorf("splat key %q is not an attribute name: use ASCII letters, digits, -, _, :, or .", k)
+					return nil, errors.New("splat key is not an attribute name: use ASCII letters, digits, -, _, :, or .")
 				}
 				if seen != nil {
 					lower := strings.ToLower(k)

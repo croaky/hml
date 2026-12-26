@@ -81,7 +81,10 @@ func handleShow(w http.ResponseWriter, r *http.Request) {
 
 	var buf strings.Builder
 	if err := templates["show"].RenderContextTo(&buf, hml.NewContext(locals), partial); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		// Do not send a render error to the client. It holds
+		// template paths, expression text, and Go type names.
+		log.Printf("render show: %v", err)
+		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
 
