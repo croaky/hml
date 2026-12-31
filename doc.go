@@ -250,9 +250,12 @@
 // backwards: were it exempt, - if title would be an error and
 // - if !title the same guess with the branches swapped.
 //
-// Truthiness (&&, ||): nil, the boolean false, and a boxed nil (a nil
-// pointer, slice, map, chan, func, or interface) are falsy. Everything
-// else is truthy — including the empty string "", the number 0, and an
+// Truthiness (&&, ||): nil, false, and a boxed nil (a nil pointer,
+// slice, map, chan, func, or interface) are falsy. A defined type of
+// kind bool is false when it holds false, and a left operand of that type
+// comes out of && and || as a bool. A non-nil pointer to false and a
+// struct such as sql.NullBool are truthy, so pass a bool for those.
+// Everything else is truthy — including the empty string "", the number 0, and an
 // empty but non-nil slice. These two keep it because they are also the
 // default-value idiom below; a conditional does not.
 //

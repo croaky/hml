@@ -938,7 +938,7 @@ func evaluate(node *astNode, ctx context) (any, error) {
 			return nil, err
 		}
 		if !truthy(left) {
-			return left, nil
+			return plainBool(left), nil
 		}
 		return evaluate(node.right, ctx)
 	case astOr:
@@ -947,7 +947,7 @@ func evaluate(node *astNode, ctx context) (any, error) {
 			return nil, err
 		}
 		if truthy(left) {
-			return left, nil
+			return plainBool(left), nil
 		}
 		return evaluate(node.right, ctx)
 	case astNot:
@@ -967,6 +967,15 @@ func evaluate(node *astNode, ctx context) (any, error) {
 	default:
 		return nil, fmt.Errorf("unknown AST node type: %d", node.typ)
 	}
+}
+
+// plainBool returns a value of kind bool as a bool, so && and || hand
+// a condition a type it accepts. Any other value passes through.
+func plainBool(v any) any {
+	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Bool {
+		return rv.Bool()
+	}
+	return v
 }
 
 func evalCmp(node *astNode, ctx context) (any, error) {
@@ -1269,7 +1278,7 @@ func isNil(v any) bool {
 	return false
 }
 
-// truthy follows these semantics: nil, false, and boxed nil values (such as nil
+// truthy follows these semantics: nil, a false value of kind bool, and boxed nil values (such as nil
 // pointers, slices, or maps) are falsy; everything else (including 0 and "") is
 // truthy. Common scalar types are handled before falling back to isNil's
 // reflection.
@@ -1285,6 +1294,10 @@ func truthy(v any) bool {
 		return x
 	case string, authored, int, int64, float64:
 		return true
+	}
+	// A defined bool type is a bool to its author.
+	if rv := reflect.ValueOf(v); rv.Kind() == reflect.Bool {
+		return rv.Bool()
 	}
 	return !isNil(v)
 }
