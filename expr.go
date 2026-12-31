@@ -761,6 +761,9 @@ type Context struct {
 	vars   map[string]any
 	parent *Context
 	depth  int
+
+	maxSteps int
+	budget   *budget
 }
 
 // context aliases *Context so existing `ctx context` signatures stay put.
@@ -780,7 +783,7 @@ func NewContext(vars map[string]any) *Context {
 func (c *Context) Child(vars map[string]any) *Context {
 	// A nil map reads as empty, so an overlay with no bindings costs
 	// nothing to look through.
-	return &Context{vars: vars, parent: c, depth: c.depth}
+	return &Context{vars: vars, parent: c, depth: c.depth, maxSteps: c.maxSteps, budget: c.budget}
 }
 
 // lookup resolves a top-level name by walking the chain from the receiver to

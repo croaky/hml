@@ -294,7 +294,7 @@ func (t *Template) Render(locals map[string]any, partialFn PartialFunc) (string,
 // PartialFunc, avoiding a per-partial copy of the caller's locals.
 func (t *Template) RenderContext(ctx *Context, partialFn PartialFunc) (string, error) {
 	var buf strings.Builder
-	if err := renderNodes(t.nodes, &buf, ctx, adaptPartial(partialFn), t.path); err != nil {
+	if err := t.render(&buf, ctx, adaptPartial(partialFn)); err != nil {
 		return "", err
 	}
 	return buf.String(), nil
@@ -304,7 +304,7 @@ func (t *Template) RenderContext(ctx *Context, partialFn PartialFunc) (string, e
 // HTML into w. A PartialWriter that calls RenderContextTo on the same w
 // renders a whole page into one buffer.
 func (t *Template) RenderContextTo(w *strings.Builder, ctx *Context, partialFn PartialWriter) error {
-	return renderNodes(t.nodes, w, ctx, partialFn, t.path)
+	return t.render(w, ctx, partialFn)
 }
 
 type nodeKind int

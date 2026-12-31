@@ -115,6 +115,19 @@
 //     Pass a map with untrusted keys as a named argument (item: item),
 //     not as a splat.
 //
+//   - One render takes at most DefaultMaxSteps steps, where a step is a
+//     partial call or a loop iteration. The depth limit alone lets work
+//     grow as a power of the data. Past the limit the render returns
+//     ErrTooManySteps, also when a resolver drops the first error.
+//     Context.SetMaxSteps changes the limit. The limit does not count
+//     output bytes. The limit rides on the Context, as the depth does.
+//
+//   - A name that a partial does not receive resolves to the value of a
+//     caller. A recursive partial must take its child list from an
+//     argument or a field of the current item (node.children), where a
+//     missing key is an error. A top-level name such as children gives
+//     an item without that key the list of an ancestor.
+//
 //   - A computed partial name (= render name, or #{} in a quoted name)
 //     is data. The resolver looks it up in a fixed set of templates and
 //     returns an error for any other name. It never builds a file path

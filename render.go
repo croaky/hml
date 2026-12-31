@@ -560,6 +560,9 @@ func renderFor(n node, buf *strings.Builder, ctx context, partialFn PartialWrite
 	if !ok {
 		return fmt.Errorf("%s: for requires a slice, got %s", path, typeName(val))
 	}
+	if err := ctx.budget.spend(len(collection)); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
 	// Overlay a single child on the parent context and rebind the loop
 	// variables each iteration. The parent is read through, not copied, so a
 	// loop costs one small map regardless of how wide the parent locals are.
@@ -862,7 +865,10 @@ func renderPartialCall(n node, buf *strings.Builder, ctx context, partialFn Part
 		if segs := n.renderNameSegs; segs != nil && !slices.ContainsFunc(segs, func(s interpSeg) bool { return s.expr != nil }) {
 			call = fmt.Sprintf("partial %q", name)
 		}
-		return fmt.Errorf("%s: %s: partials nest deeper than %d", path, call, maxPartialDepth)
+		return fmt.Errorf("%s: %s: %w than %d", path, call, ErrPartialDepth, maxPartialDepth)
+	}
+	if err := ctx.budget.spend(1); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
 	}
 
 	var overlay map[string]any
