@@ -265,15 +265,22 @@
 // make - if p == nil answer backwards for the pointer the doc above
 // tells an author to test that way.
 //
-// Equality (==, !=): values compare equal only within the same type; there
-// is no cross-type coercion, with one exception — the numeric types int,
-// int64, and float64 compare by exact numeric value, without rounding
-// integers through float64, so an int64 column and an integer literal
-// compare as expected even above 2^53. This numeric case exists to absorb
-// the untyped ingest boundary (pgx yields int64, literals are int), not as
-// a general coercion feature.
+// Equality (==, !=): the engine compares by kind. Strings of any
+// defined type, SafeString included, compare as text. Bools of any
+// defined type compare as bools. Integers and floats of every width
+// compare by exact numeric value, without rounding integers through
+// float64, so an int64 column and an integer literal compare as expected
+// even above 2^53. A uint above the int64 maximum is the exception.
+// Two values of one other comparable type, such as two UUID arrays, two
+// structs, or two struct pointers, compare with Go's ==. nil compares with
+// any value. A non-nil
+// pointer to a string, bool, number, or array compares by the value it
+// points to. Every other pair, such as a string and a number or an
+// array and a string, is a render error that names the types. A false
+// answer there would let != render a branch on values that nothing
+// compared.
 //
-// Ordering (<, >, <=, >=): defined only for the numeric types above.
+// Ordering (<, >, <=, >=): defined only for numbers, as above.
 // Comparing a non-number is an error, not a coercion.
 //
 // A render error that hml writes holds no value of a local, because an

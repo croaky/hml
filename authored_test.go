@@ -176,13 +176,13 @@ func TestAuthoredComparesAsString(t *testing.T) {
 	is.Eq(mustRender(t, src, map[string]any{"status": "Early"}), "no\n")
 
 	// Either side, and against itself.
-	is.True(equal(authored("a"), "a"))
-	is.True(equal("a", authored("a")))
-	is.True(equal(authored("a"), authored("a")))
-	is.True(!equal(authored("a"), "b"))
+	is.True(isEqual(authored("a"), "a"))
+	is.True(isEqual("a", authored("a")))
+	is.True(isEqual(authored("a"), authored("a")))
+	is.True(!isEqual(authored("a"), "b"))
 
 	// Still no cross-type coercion: a literal is not a number.
-	is.True(!equal(authored("42"), int64(42)))
+	is.True(!isEqual(authored("42"), int64(42)))
 }
 
 func TestAuthoredValueSemantics(t *testing.T) {
@@ -257,4 +257,9 @@ func TestAuthoredThroughLoopVariable(t *testing.T) {
 	got := mustRender(t, src, nil)
 	is.True(strings.Contains(got, `onclick="APP.a()"`))
 	is.True(strings.Contains(got, `onclick="APP.b()"`))
+}
+
+func isEqual(a, b any) bool {
+	eq, _ := equal(a, b)
+	return eq
 }

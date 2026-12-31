@@ -419,15 +419,17 @@ func TestMailReminderTemplate(t *testing.T) {
 }
 
 func TestEqualityTypeSafety(t *testing.T) {
-	// String "42" != integer 42 (no cross-type coercion)
+	// A string and an integer do not compare (no cross-type coercion).
 	is := is.New(t)
 
 	src := "- if val == \"42\"\n  match\n"
-	got := mustRender(t, src, map[string]any{"val": int64(42)})
-	is.Eq(got, "")
+	tmpl, err := Parse(src, "v.hml", nil)
+	is.NoErr(err)
+	_, err = tmpl.Render(map[string]any{"val": int64(42)}, nil)
+	is.HasErr(err)
 
 	// Same types compare correctly
-	got = mustRender(t, src, map[string]any{"val": "42"})
+	got := mustRender(t, src, map[string]any{"val": "42"})
 	is.Eq(got, "match\n")
 
 	// nil == nil

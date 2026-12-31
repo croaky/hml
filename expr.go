@@ -988,10 +988,12 @@ func evalCmp(node *astNode, ctx context) (any, error) {
 		return nil, err
 	}
 	switch node.op {
-	case "==":
-		return equal(left, right), nil
-	case "!=":
-		return !equal(left, right), nil
+	case "==", "!=":
+		eq, ok := equal(left, right)
+		if !ok {
+			return nil, fmt.Errorf("cannot compare %s %s %s", typeName(left), node.op, typeName(right))
+		}
+		return eq == (node.op == "=="), nil
 	case ">", "<", ">=", "<=":
 		cmp, ordered, ok := cmpNum(left, right)
 		if !ok {
@@ -1014,38 +1016,54 @@ func evalCmp(node *astNode, ctx context) (any, error) {
 	return nil, fmt.Errorf("unknown operator %q", node.op)
 }
 
-// equal compares two values. Values must be the same type to be equal (no
-// cross-type coercion). Numeric types (int, int64, float64) are compared by
-// exact numeric value.
+// equal compares two values by kind. Strings of any defined type
+// compare as text, bools as bools, and numbers by exact numeric value.
+// Two values of one other comparable type compare with Go's ==. ok is
+// false when none of these applies: a false answer there would make !=
+// render a branch on operands that nothing compared.
 //
 // Authorship is not part of a value's identity: a template compares a
 // local against a literal constantly, and `status == "Pool"` must not
-// turn on which side a person typed. A miss here renders the other
-// branch and reports nothing, so both sides drop it first.
+// turn on which side a person typed.
 //
 // Absence goes through isNil rather than ==, because a nil pointer in an
 // interface is not == nil and a template asking `- if p == nil` means
 // the pointer, not the box around it. Without this the comparison a
 // condition is supposed to be written as answers backwards, silently.
-func equal(a, b any) bool {
-	a, b = unauthored(a), unauthored(b)
+func equal(a, b any) (eq, ok bool) {
+	a, b = scalar(unauthored(a)), scalar(unauthored(b))
 	if isNil(a) || isNil(b) {
-		return isNil(a) && isNil(b)
+		return isNil(a) && isNil(b), true
 	}
 	if cmp, ordered, ok := cmpNum(a, b); ok {
-		return ordered && cmp == 0
+		return ordered && cmp == 0, true
 	}
-	switch av := a.(type) {
-	case string:
-		if bv, ok := b.(string); ok {
-			return av == bv
-		}
-	case bool:
-		if bv, ok := b.(bool); ok {
-			return av == bv
-		}
+	av, bv := reflect.ValueOf(a), reflect.ValueOf(b)
+	switch {
+	case av.Kind() == reflect.String && bv.Kind() == reflect.String:
+		return av.String() == bv.String(), true
+	case av.Kind() == reflect.Bool && bv.Kind() == reflect.Bool:
+		return av.Bool() == bv.Bool(), true
+	case av.Type() == bv.Type() && av.Comparable():
+		return a == b, true
 	}
-	return false
+	return false, false
+}
+
+// scalar returns the value behind a non-nil pointer to a string, bool,
+// number, or array, so a nullable column compares by its value. Any
+// other value passes through, and a struct pointer keeps its identity.
+func scalar(v any) any {
+	rv := reflect.ValueOf(v)
+	if rv.Kind() != reflect.Pointer || rv.IsNil() {
+		return v
+	}
+	switch e := rv.Elem(); {
+	case e.Kind() == reflect.String, e.Kind() == reflect.Bool, e.Kind() == reflect.Array,
+		e.CanInt(), e.CanUint(), e.CanFloat():
+		return e.Interface()
+	}
+	return v
 }
 
 type numVal struct {
@@ -1054,6 +1072,8 @@ type numVal struct {
 	isInt bool
 }
 
+// toNum reads a value of any integer or float kind. A uint above
+// math.MaxInt64 does not fit, so it is not a number here.
 func toNum(v any) (numVal, bool) {
 	switch n := v.(type) {
 	case int64:
@@ -1062,14 +1082,21 @@ func toNum(v any) (numVal, bool) {
 		return numVal{i: int64(n), isInt: true}, true
 	case float64:
 		return numVal{f: n}, true
-	default:
-		return numVal{}, false
 	}
+	switch rv := reflect.ValueOf(v); {
+	case rv.CanInt():
+		return numVal{i: rv.Int(), isInt: true}, true
+	case rv.CanUint() && rv.Uint() <= math.MaxInt64:
+		return numVal{i: int64(rv.Uint()), isInt: true}, true
+	case rv.CanFloat():
+		return numVal{f: rv.Float()}, true
+	}
+	return numVal{}, false
 }
 
-// cmpNum compares two numeric values (int, int64, float64) by exact
-// numeric value. ok is false if either operand is not one of those
-// types. ordered is false when either operand is NaN.
+// cmpNum compares two numeric values by exact numeric value. ok is
+// false if toNum does not read an operand. ordered is false when either
+// operand is NaN.
 func cmpNum(a, b any) (cmp int, ordered bool, ok bool) {
 	an, aOk := toNum(a)
 	if !aOk {
