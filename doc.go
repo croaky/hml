@@ -108,6 +108,13 @@
 //     the renderer hands the resolver, so a resolver passes that
 //     Context on and does not start a new one.
 //
+//   - In a render call, an explicit key: value argument wins over a **
+//     splat key of the same name, in either order. A later splat wins
+//     over an earlier one. A splat binds every key of its map in the
+//     partial, so a key can hide an inherited local or a helper func.
+//     Pass a map with untrusted keys as a named argument (item: item),
+//     not as a splat.
+//
 //   - A computed partial name (= render name, or #{} in a quoted name)
 //     is data. The resolver looks it up in a fixed set of templates and
 //     returns an error for any other name. It never builds a file path

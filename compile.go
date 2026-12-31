@@ -3,7 +3,6 @@ package hml
 import (
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -927,7 +926,13 @@ func evalLocals(attrs []attr, ctx context) (map[string]any, error) {
 			if !ok {
 				return nil, fmt.Errorf("splat requires a map, got %s", typeName(val))
 			}
-			maps.Copy(result, m)
+			// An explicit argument wins over a splat key in either
+			// order, so data cannot replace what the author wrote.
+			for k, v := range m {
+				if !slices.ContainsFunc(attrs, func(e attr) bool { return !e.splat && e.key == k }) {
+					result[k] = v
+				}
+			}
 			continue
 		}
 		result[a.key] = val
