@@ -130,7 +130,8 @@
 //     wrote, so the script can be wrong but data never runs as code.
 //     The array is JSON with <, >, &, U+2028, and U+2029 as \u
 //     escapes, so no value can end the script element or start a
-//     comment. The array is a var whose name holds the full SHA-256
+//     comment. hml escapes the finished JSON, so a MarshalJSONTo method
+//     that turns escaping off changes nothing. The array is a var whose name holds the full SHA-256
 //     hash of its values. So two blocks on one page keep their own
 //     values, also in a function that runs later, even when one end
 //     user chooses values in both blocks. Two arrays then share a name

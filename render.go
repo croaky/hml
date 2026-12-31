@@ -722,10 +722,20 @@ func writeJSValue(buf *strings.Builder, place filterPlace, val any) error {
 			// The encoder error can quote a map key or a value.
 			return fmt.Errorf("a :javascript value: cannot encode %s as JSON", typeName(val))
 		}
-		buf.Write(b)
+		// A MarshalJSONTo method can replace the escape options, so
+		// escape the finished bytes too.
+		jsMarkup.WriteString(buf, string(b))
 	}
 	return nil
 }
+
+// jsMarkup escapes the characters that can end a script element or a
+// line. Valid JSON holds them only inside a string, where a \u escape
+// has the same value.
+var jsMarkup = strings.NewReplacer(
+	"<", `\u003c`, ">", `\u003e`, "&", `\u0026`,
+	"\u2028", `\u2028`, "\u2029", `\u2029`,
+)
 
 // jsValueOptions sets how writeJSValue writes a map, a slice, or a
 // struct as JSON in a script. The output must not end the script

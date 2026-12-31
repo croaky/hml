@@ -1,6 +1,8 @@
 package hml
 
 import (
+	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"math"
 	"strings"
 	"testing"
@@ -304,4 +306,25 @@ func TestCSSTakesOnlyANumberOrSafeCSS(t *testing.T) {
 	is.Eq(got, "<style>\n.a { width: 3px; color: red; }\n</style>\n")
 	_, err = tmpl.Render(map[string]any{"w": "3px} body{display:none", "rule": SafeCSS("")}, nil)
 	is.HasErr(err)
+}
+
+type unescapedJSON struct {
+	s    string
+	opts json.Options
+}
+
+func (u unescapedJSON) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, u.s, u.opts)
+}
+
+func TestJavaScriptEscapesJSONFromAMarshalerThatTurnsEscapingOff(t *testing.T) {
+	is := is.New(t)
+	const want = `"\u003c/script\u003e\u0026\u2028\u2029"`
+	for _, opts := range []json.Options{jsontext.EscapeForHTML(false), json.DefaultOptionsV2()} {
+		u := unescapedJSON{"</script>&\u2028\u2029", opts}
+		locals := map[string]any{"v": u, "m": map[string]any{"k": u}, "s": []any{u}}
+		is.Eq(renderJS(t, `f(#{v});`, locals), wantJS(want, `f($H[0]);`))
+		is.Eq(renderJS(t, `f(#{m});`, locals), wantJS(`{"k":`+want+`}`, `f($H[0]);`))
+		is.Eq(renderJS(t, `f(#{s});`, locals), wantJS(`[`+want+`]`, `f($H[0]);`))
+	}
 }
