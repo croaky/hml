@@ -235,7 +235,7 @@ func writeAttrsDynamic(n node, buf *strings.Builder, ctx context, path string) e
 		case "\x00false", "\x00nil":
 			// omit
 		default:
-			val, err := policyAttr(a)
+			val, err := policyAttr(n.tag, a)
 			if err != nil {
 				return fmt.Errorf("%s: %w", path, err)
 			}
@@ -430,11 +430,11 @@ const unsafeURL = "about:invalid#ZgotmplZ"
 // authored wherever it is typed, and it stays so through a hash literal,
 // a partial argument, and a splat, so markup factored into a partial
 // means what it meant inline.
-func policyAttr(a attrVal) (string, error) {
+func policyAttr(tag string, a attrVal) (string, error) {
 	name := strings.ToLower(a.key)
 	switch {
-	case urlAttrs[name]:
-		if !safeURL(a.val) {
+	case urlAttrs[name], animationValue(tag, name):
+		if !safeURLAttr(name, a.val) {
 			if a.authored {
 				return "", fmt.Errorf("attribute %s: literal URL needs a relative path or an http, https, mailto, or tel scheme", a.key)
 			}
@@ -454,6 +454,31 @@ func policyAttr(a attrVal) (string, error) {
 		}
 	}
 	return a.val, nil
+}
+
+// animationValue reports whether name holds a value that an SVG
+// animate or set element writes into another attribute. That attribute
+// can be href. The rule does not read attributeName, which can come
+// from data, and numbers, colors, and transforms pass it.
+func animationValue(tag, name string) bool {
+	if !strings.EqualFold(tag, "animate") && !strings.EqualFold(tag, "set") {
+		return false
+	}
+	return name == "to" || name == "from" || name == "by" || name == "values"
+}
+
+// safeURLAttr applies safeURL to an attribute value. A values
+// attribute is a list, so each entry must pass.
+func safeURLAttr(name, s string) bool {
+	if name != "values" {
+		return safeURL(s)
+	}
+	for v := range strings.SplitSeq(s, ";") {
+		if !safeURL(v) {
+			return false
+		}
+	}
+	return true
 }
 
 // safeURL reports whether s is a relative URL or carries an allowlisted

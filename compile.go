@@ -259,7 +259,7 @@ func hoistStaticAttrs(n *node, path string) error {
 		}
 		switch a.val.typ {
 		case astString:
-			if _, err := policyAttr(attrVal{key: a.key, val: toAttrVal(a.val.lit), authored: true}); err != nil {
+			if _, err := policyAttr(n.tag, attrVal{key: a.key, val: toAttrVal(a.val.lit), authored: true}); err != nil {
 				return fmt.Errorf("%s: %w", path, err)
 			}
 		case astNumber, astBool, astNil:

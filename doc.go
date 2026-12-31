@@ -67,6 +67,10 @@
 //     sentinel, so it is a mistake. Parse refuses one typed on a tag,
 //     and render refuses one that arrives through a partial argument.
 //
+//     The to, from, by, and values attributes of animate and set take
+//     the same rule, because an animation can write them into href. Each
+//     entry of a values list must pass.
+//
 //     An on* attribute is a JavaScript context and a style attribute a
 //     CSS context: each takes code the template author wrote, which is
 //     application source, or a value the handler marked SafeJS or
@@ -192,6 +196,8 @@
 //     expressions that hold a quote out of a block with a #{}.
 //   - A tagged template, such as String.raw`a#{v}`, gets the value as
 //     a substitution, not as text in its strings.
+//   - The content of a meta refresh has no scheme check. Do not put
+//     data in it unless the handler checked the URL.
 //   - Attribute rules key off the attribute name, not the value. The
 //     renderer will not tell a well-formed http URL from one pointing
 //     somewhere you did not intend, and it does not parse CSS or JS
